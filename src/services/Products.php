@@ -403,11 +403,13 @@ class Products extends Component
      */
     private function _classifyOption(string $value): string
     {
+        // `u` flag throughout: Printful uses multibyte characters (× ″) in sizes,
+        // which a byte-mode character class can never match.
         $sizePatterns = [
-            '/^(XXS|XS|S|M|L|XL|XXL|XXXL|[2-6]XL)$/i',
-            '/^\d+(\.\d+)?\s*[″"]?\s*[×x]\s*\d+/i',
-            '/^\d[\d.]*\s*(in|cm|mm|oz|ml|l)\b/i',
-            '/^(one.?size|os|osfa)$/i',
+            '/^(XXS|XS|S|M|L|XL|XXL|XXXL|[2-6]XL)$/iu',
+            '/^\d+(\.\d+)?\s*[″"]?\s*[×x]\s*\d+/iu',
+            '/^\d[\d.]*\s*(in|cm|mm|oz|ml|l)\b/iu',
+            '/^(one.?size|os|osfa)$/iu',
         ];
 
         foreach ($sizePatterns as $pattern) {
