@@ -106,7 +106,7 @@ class CheckoutController extends Controller
         try {
             return $this->asJson(['success' => true] + $step());
         } catch (CheckoutException $e) {
-            return $this->asJson(['success' => false, 'error' => $e->getMessage()])->setStatusCode(400);
+            return $this->asJson(['success' => false, 'error' => $e->getMessage(), 'field' => $e->field])->setStatusCode(400);
         } catch (\Throwable $e) {
             Craft::error('Checkout error: ' . $e->getMessage(), __METHOD__);
             Craft::$app->getErrorHandler()->logException($e);

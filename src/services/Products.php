@@ -198,14 +198,15 @@ class Products extends Component
 
         $entry->title = (string)($product['name'] ?? $entry->title ?? 'Untitled product');
         $entry->setFieldValue($settings->productIdFieldHandle, (string)$printfulProductId);
-        $entry->setFieldValue($settings->variantsFieldHandle, $this->_mapVariants($data['sync_variants'] ?? []));
+        $catalog = $this->_catalogFor($data['sync_variants'] ?? []);
+        $entry->setFieldValue($settings->variantsFieldHandle, $this->_mapVariants($data['sync_variants'] ?? [], $catalog));
 
         if ($settings->thumbnailFieldHandle !== '' && $entry->getFieldLayout()?->getFieldByHandle($settings->thumbnailFieldHandle)) {
             $entry->setFieldValue($settings->thumbnailFieldHandle, (string)($product['thumbnail_url'] ?? ''));
         }
 
         if ($settings->productTypeFieldHandle !== '' && $entry->getFieldLayout()?->getFieldByHandle($settings->productTypeFieldHandle)) {
-            $entry->setFieldValue($settings->productTypeFieldHandle, $this->_productType($data['sync_variants'] ?? []) ?? '');
+            $entry->setFieldValue($settings->productTypeFieldHandle, (string)($catalog['product']['type'] ?? ''));
         }
 
         if (!empty($product['is_ignored'])) {
@@ -323,15 +324,26 @@ class Products extends Component
      * `id` is the sync variant ID (used for orders); `variant_id` is the catalog
      * variant ID (used for shipping rates).
      *
+     * Variants are sorted by colour (Printful's order), then size (XS→5XL, or
+     * smallest dimensions first), so templates can list option values in order.
+     *
      * @param array<int, array<string, mixed>> $syncVariants
+     * @param array{product: array<string, mixed>, variants: array<int, array<string, mixed>>}|null $catalog
      * @return array<int, array<string, mixed>>
      *
      * @author Artificial Memory
      * @since 1.0.0
      */
-    private function _mapVariants(array $syncVariants): array
+    private function _mapVariants(array $syncVariants, ?array $catalog = null): array
     {
         $variants = [];
+        $colorCodes = [];
+
+        foreach ($catalog['variants'] ?? [] as $catalogVariant) {
+            if (!empty($catalogVariant['color_code'])) {
+                $colorCodes[(int)$catalogVariant['id']] = (string)$catalogVariant['color_code'];
+            }
+        }
 
         foreach ($syncVariants as $variant) {
             if (!empty($variant['is_ignored'])) {
@@ -362,24 +374,86 @@ class Products extends Component
                 'preview' => $preview ?? $fallback,
                 'thumbnail' => $thumbnail ?? $fallback,
                 'options' => $this->_parseOptions((string)($variant['name'] ?? '')),
+                'color_code' => $colorCodes[(int)($variant['variant_id'] ?? 0)] ?? null,
             ];
         }
 
-        return $variants;
+        return $this->_sortVariants($variants);
     }
 
     /**
-     * Returns the catalog product type (e.g. `T-SHIRT`) of the first sync variant.
+     * Sorts variants by colour (first-seen order) then size, keeping the
+     * original order for anything that can't be ranked.
+     *
+     * @param array<int, array<string, mixed>> $variants
+     * @return array<int, array<string, mixed>>
+     *
+     * @author Artificial Memory
+     * @since 1.0.0
+     */
+    private function _sortVariants(array $variants): array
+    {
+        $colorOrder = [];
+
+        foreach ($variants as $variant) {
+            $color = $variant['options']['color'] ?? '';
+            $colorOrder[$color] ??= count($colorOrder);
+        }
+
+        $keyed = [];
+
+        foreach (array_values($variants) as $index => $variant) {
+            $keyed[] = [
+                $colorOrder[$variant['options']['color'] ?? ''],
+                $this->_sizeRank((string)($variant['options']['size'] ?? '')),
+                $index,
+                $variant,
+            ];
+        }
+
+        usort($keyed, fn(array $a, array $b) => [$a[0], $a[1], $a[2]] <=> [$b[0], $b[1], $b[2]]);
+
+        return array_column($keyed, 3);
+    }
+
+    /**
+     * Ranks a size: garment sizes in XXS→6XL order, dimensions (`4x4`, `18×24`)
+     * by area, then anything else last.
+     *
+     * @param string $size
+     * @return float
+     *
+     * @author Artificial Memory
+     * @since 1.0.0
+     */
+    private function _sizeRank(string $size): float
+    {
+        $garment = ['XXS' => 0, 'XS' => 1, 'S' => 2, 'M' => 3, 'L' => 4, 'XL' => 5, 'XXL' => 6, '2XL' => 6, 'XXXL' => 7, '3XL' => 7, '4XL' => 8, '5XL' => 9, '6XL' => 10];
+        $key = strtoupper(trim($size));
+
+        if (isset($garment[$key])) {
+            return $garment[$key];
+        }
+
+        if (preg_match('/^(\d+(?:\.\d+)?)\s*[″"]?\s*[×x]\s*(\d+(?:\.\d+)?)/iu', $size, $matches)) {
+            return 100 + (float)$matches[1] * (float)$matches[2];
+        }
+
+        return PHP_INT_MAX;
+    }
+
+    /**
+     * Returns the catalog product and variants behind a sync product's variants.
      * All variants of a sync product share one catalog product.
      *
      * @param array<int, array<string, mixed>> $syncVariants
-     * @return string|null
+     * @return array{product: array<string, mixed>, variants: array<int, array<string, mixed>>}|null
      * @throws ApiException
      *
      * @author Artificial Memory
      * @since 1.0.0
      */
-    private function _productType(array $syncVariants): ?string
+    private function _catalogFor(array $syncVariants): ?array
     {
         $catalogProductId = (int)($syncVariants[0]['product']['product_id'] ?? 0);
 
@@ -387,9 +461,7 @@ class Products extends Component
             return null;
         }
 
-        $catalogProduct = PrintfulStore::getInstance()->getPrintful()->getCatalogProduct($catalogProductId);
-
-        return isset($catalogProduct['type']) ? (string)$catalogProduct['type'] : null;
+        return PrintfulStore::getInstance()->getPrintful()->getCatalogProduct($catalogProductId);
     }
 
     /**

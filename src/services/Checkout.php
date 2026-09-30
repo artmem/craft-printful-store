@@ -79,7 +79,7 @@ class Checkout extends Component
 
             $rates[$rate['id']] = [
                 'id' => (string)$rate['id'],
-                'name' => (string)($rate['name'] ?? $rate['id']),
+                'name' => $this->_rateName((string)($rate['name'] ?? $rate['id'])),
                 'rate' => Money::normalize($rate['rate']),
                 'currency' => (string)($rate['currency'] ?? $currency),
                 'minDeliveryDays' => $rate['minDeliveryDays'] ?? null,
@@ -311,12 +311,12 @@ class Checkout extends Component
 
         foreach ($required as $key => $label) {
             if ($recipient[$key] === '') {
-                throw new CheckoutException(Craft::t('printful-store', '{field} is required.', ['field' => $label]));
+                throw new CheckoutException(Craft::t('printful-store', '{field} is required.', ['field' => $label]), $key);
             }
         }
 
         if (!filter_var($recipient['email'], FILTER_VALIDATE_EMAIL)) {
-            throw new CheckoutException(Craft::t('printful-store', 'Please enter a valid email address.'));
+            throw new CheckoutException(Craft::t('printful-store', 'Please enter a valid email address.'), 'email');
         }
 
         if (!preg_match('/^[A-Z]{2}$/', $recipient['country_code'])) {
@@ -343,5 +343,20 @@ class Checkout extends Component
         PrintfulStore::getInstance()->getCart()->clear();
         $session->remove(self::SESSION_QUOTE);
         $session->set(self::SESSION_LAST_ORDER, $order->reference);
+    }
+
+    /**
+     * Removes Printful's "(Estimated delivery: …)" suffix from a rate name;
+     * delivery days are returned separately as `minDeliveryDays`/`maxDeliveryDays`.
+     *
+     * @param string $name
+     * @return string
+     *
+     * @author Artificial Memory
+     * @since 1.0.0
+     */
+    private function _rateName(string $name): string
+    {
+        return trim((string)preg_replace('/\s*\(\s*estimated delivery[^)]*\)\s*/iu', ' ', $name));
     }
 }

@@ -189,7 +189,7 @@ Build the store with `craft.printfulStore`:
 | `craft.printfulStore.currency` | |
 | `craft.printfulStore.lastOrder` | The order just completed in this session (confirmation page) |
 
-Each variant has `id` (sync variant ID — use this in the cart), `variant_id` (catalog ID), `name`, `sku`, `price`, `in_stock`, `preview`, `thumbnail`, and `options` (`{size, color}` parsed from the name). Don’t rely on the key order of `options` — MySQL’s JSON columns reorder keys. Output variants into `<script>` with `json_encode` and `JSON_HEX_TAG`, since names come from Printful.
+Each variant has `id` (sync variant ID — use this in the cart), `variant_id` (catalog ID), `name`, `sku`, `price`, `in_stock`, `preview`, `thumbnail`, `options` (`{size, color}` parsed from the name) and `color_code` (the catalog colour hex, for swatches). Variants are sorted by colour, then size (XS→5XL, smallest dimensions first). Don’t rely on the key order of `options` — MySQL’s JSON columns reorder keys. Output variants into `<script>` with `json_encode` and `JSON_HEX_TAG`, since names come from Printful.
 
 ### JSON endpoints
 

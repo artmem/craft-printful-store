@@ -104,11 +104,12 @@ class Printful extends Component
     }
 
     /**
-     * Returns a catalog product (the blank the design is printed on), cached for a day.
-     * Catalog data rarely changes, and one product type is shared by many sync products.
+     * Returns a catalog product (the blank the design is printed on) and its
+     * catalog variants, cached for a day. Catalog data rarely changes, and one
+     * catalog product is shared by many sync products.
      *
      * @param int $id Printful catalog product ID
-     * @return array<string, mixed>|null
+     * @return array{product: array<string, mixed>, variants: array<int, array<string, mixed>>}|null
      * @throws ApiException
      *
      * @author Artificial Memory
@@ -116,7 +117,7 @@ class Printful extends Component
      */
     public function getCatalogProduct(int $id): ?array
     {
-        $cacheKey = "printful-store:catalog-product:{$id}";
+        $cacheKey = "printful-store:catalog-product:v2:{$id}";
         $cached = Craft::$app->getCache()->get($cacheKey);
 
         if (is_array($cached)) {
@@ -138,9 +139,14 @@ class Printful extends Component
             return null;
         }
 
-        Craft::$app->getCache()->set($cacheKey, $product, self::CATALOG_CACHE_DURATION);
+        $catalog = [
+            'product' => $product,
+            'variants' => is_array($data['result']['variants'] ?? null) ? $data['result']['variants'] : [],
+        ];
 
-        return $product;
+        Craft::$app->getCache()->set($cacheKey, $catalog, self::CATALOG_CACHE_DURATION);
+
+        return $catalog;
     }
 
     /**
