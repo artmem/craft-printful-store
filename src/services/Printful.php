@@ -176,6 +176,31 @@ class Printful extends Component
     }
 
     /**
+     * Estimates an order's costs without creating it. Printful validates the
+     * recipient here (e.g. that state and ZIP agree), which the shipping rates
+     * endpoint does not, so this catches bad addresses before payment.
+     *
+     * @param array<string, string> $recipient
+     * @param array<int, array{variant_id: int, quantity: int}> $items Catalog variant IDs
+     * @return array<string, mixed>
+     * @throws ApiException
+     *
+     * @author Artificial Memory
+     * @since 1.0.0
+     */
+    public function estimateCosts(array $recipient, array $items): array
+    {
+        $data = $this->_request('POST', 'orders/estimate-costs', [
+            'json' => [
+                'recipient' => $recipient,
+                'items' => $items,
+            ],
+        ]);
+
+        return $data['result'] ?? [];
+    }
+
+    /**
      * Creates an order. Items must reference sync variants (`sync_variant_id`)
      * so Printful uses the store's print files.
      *

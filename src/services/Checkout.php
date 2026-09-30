@@ -70,6 +70,8 @@ class Checkout extends Component
             'quantity' => $line['quantity'],
         ], $lines));
 
+        $this->_validateRecipient($recipient, $items);
+
         $rates = [];
 
         foreach ($plugin->getPrintful()->getShippingRates($recipient, $items, $currency) as $rate) {
@@ -358,5 +360,74 @@ class Checkout extends Component
     private function _rateName(string $name): string
     {
         return trim((string)preg_replace('/\s*\(\s*estimated delivery[^)]*\)\s*/iu', ' ', $name));
+    }
+
+    /**
+     * Asks Printful to estimate the order, which validates the address the way
+     * order creation will. Recipient problems become shopper-facing errors tied
+     * to a field, so they're fixed before payment rather than after.
+     *
+     * @param array<string, string> $recipient
+     * @param array<int, array{variant_id: int, quantity: int}> $items
+     * @throws CheckoutException if Printful rejects the recipient
+     * @throws ApiException for any other Printful error
+     * @throws InvalidConfigException
+     *
+     * @author Artificial Memory
+     * @since 1.0.0
+     */
+    private function _validateRecipient(array $recipient, array $items): void
+    {
+        try {
+            PrintfulStore::getInstance()->getPrintful()->estimateCosts($recipient, $items);
+        } catch (ApiException $e) {
+            if ($e->statusCode !== 400 || !str_starts_with($e->getMessage(), 'Recipient:')) {
+                throw $e;
+            }
+
+            $message = $this->_recipientMessage($e->getMessage());
+            throw new CheckoutException($message, $this->_recipientField($message), $e);
+        }
+    }
+
+    /**
+     * Turns "Recipient: X. Recipient: X." into "X."
+     *
+     * @param string $message
+     * @return string
+     *
+     * @author Artificial Memory
+     * @since 1.0.0
+     */
+    private function _recipientMessage(string $message): string
+    {
+        $parts = array_filter(array_map('trim', explode('Recipient:', $message)));
+
+        return (string)(array_values(array_unique($parts))[0] ?? $message);
+    }
+
+    /**
+     * Guesses which address field a Printful recipient error is about.
+     *
+     * @param string $message
+     * @return string|null
+     *
+     * @author Artificial Memory
+     * @since 1.0.0
+     */
+    private function _recipientField(string $message): ?string
+    {
+        $message = strtolower($message);
+
+        return match (true) {
+            str_contains($message, 'zip'), str_contains($message, 'postal') => 'zip',
+            str_contains($message, 'state'), str_contains($message, 'province') => 'state_code',
+            str_contains($message, 'city') => 'city',
+            str_contains($message, 'country') => 'country_code',
+            str_contains($message, 'address') => 'address1',
+            str_contains($message, 'email') => 'email',
+            str_contains($message, 'name') => 'name',
+            default => null,
+        };
     }
 }
