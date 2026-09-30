@@ -101,9 +101,13 @@ class PayPal extends Component
                 // Lock the shipping address to the one rates were quoted for —
                 // otherwise the buyer could change it inside PayPal and Printful
                 // would ship to an address the shipping price wasn't based on.
-                'application_context' => [
-                    'shipping_preference' => 'SET_PROVIDED_ADDRESS',
-                    'user_action' => 'PAY_NOW',
+                'payment_source' => [
+                    'paypal' => [
+                        'experience_context' => [
+                            'shipping_preference' => 'SET_PROVIDED_ADDRESS',
+                            'user_action' => 'PAY_NOW',
+                        ],
+                    ],
                 ],
             ],
         ]);
@@ -174,7 +178,12 @@ class PayPal extends Component
             $decoded = Json::decodeIfJson($body);
             $issue = is_array($decoded) ? ($decoded['details'][0]['issue'] ?? $decoded['name'] ?? '') : '';
             Craft::error("PayPal {$method} {$uri} failed ({$status}): {$body}", __METHOD__);
-            throw new ApiException($issue !== '' ? "PayPal error: {$issue}" : "PayPal returned HTTP {$status}.", $status, $e);
+            throw new ApiException(
+                $issue !== '' ? "PayPal error: {$issue}" : "PayPal returned HTTP {$status}.",
+                $status,
+                $e,
+                $issue !== '' ? $issue : null,
+            );
         } catch (GuzzleException $e) {
             Craft::error("PayPal {$method} {$uri} failed: " . $e->getMessage(), __METHOD__);
             throw new ApiException('Could not reach PayPal.', null, $e);

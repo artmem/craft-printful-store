@@ -214,7 +214,17 @@ class Checkout extends Component
                 return $order;
             }
 
-            $capture = $plugin->getPayPal()->captureOrder($payPalOrderId);
+            try {
+                $capture = $plugin->getPayPal()->captureOrder($payPalOrderId);
+            } catch (ApiException $e) {
+                // The buyer closed or cancelled the popup without approving.
+                // The storefront calls capture after onCancel too, because the
+                // PayPal SDK sometimes reports an approved payment as cancelled.
+                if ($e->issue === 'ORDER_NOT_APPROVED') {
+                    throw new CheckoutException(Craft::t('printful-store', 'Payment was cancelled. You have not been charged.'));
+                }
+                throw $e;
+            }
 
             if ($capture['status'] !== 'COMPLETED') {
                 Craft::warning("PayPal order {$payPalOrderId} capture returned status {$capture['status']}", __METHOD__);
@@ -222,7 +232,8 @@ class Checkout extends Component
             }
 
             $order->paypalCaptureId = $capture['captureId'];
-            $order->customerEmail = $capture['email'] ?? $order->customerEmail;
+            // The checkout email is where Printful sends tracking — keep it
+            $order->customerEmail = $order->customerEmail ?: $capture['email'];
             $order->customerName = $order->customerName ?? $capture['name'];
             $order->datePaid = new DateTime();
 

@@ -2,6 +2,7 @@
 
 namespace artmem\printfulstore\console\controllers;
 
+use artmem\printfulstore\controllers\WebhookController;
 use artmem\printfulstore\PrintfulStore;
 use craft\console\Controller;
 use craft\helpers\Console;
@@ -99,7 +100,7 @@ class SyncController extends Controller
             return ExitCode::CONFIG;
         }
 
-        $url = UrlHelper::actionUrl('printful-store/webhook/handle', ['token' => $token]);
+        $url = UrlHelper::actionUrl('printful-store/webhook/handle', [WebhookController::KEY_PARAM => $token]);
 
         if (!str_starts_with($url, 'https://')) {
             $this->stderr("Printful needs a public HTTPS URL, but this site's URL is {$url}\n", Console::FG_RED);
@@ -113,7 +114,7 @@ class SyncController extends Controller
             return ExitCode::UNSPECIFIED_ERROR;
         }
 
-        $this->stdout('Webhook registered: ' . UrlHelper::actionUrl('printful-store/webhook/handle') . "?token=…\n", Console::FG_GREEN);
+        $this->stdout('Webhook registered: ' . UrlHelper::actionUrl('printful-store/webhook/handle') . '?' . WebhookController::KEY_PARAM . "=…\n", Console::FG_GREEN);
 
         return ExitCode::OK;
     }

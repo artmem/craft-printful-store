@@ -22,6 +22,15 @@ use yii\web\Response;
  */
 class WebhookController extends Controller
 {
+    // Const Properties
+    // =========================================================================
+
+    /**
+     * Query parameter carrying the webhook token. Not `token` — Craft reserves
+     * that for its own tokens (GeneralConfig::$tokenParam) and returns a 404.
+     */
+    public const KEY_PARAM = 'key';
+
     // Public Properties
     // =========================================================================
 
@@ -53,7 +62,7 @@ class WebhookController extends Controller
         $this->requirePostRequest();
 
         $expected = PrintfulStore::getInstance()->getSettings()->getWebhookToken();
-        $token = (string)$this->request->getQueryParam('token', '');
+        $token = (string)$this->request->getQueryParam(self::KEY_PARAM, '');
 
         if ($expected === null || !hash_equals($expected, $token)) {
             Craft::warning('Rejected Printful webhook with a missing or invalid token.', __METHOD__);

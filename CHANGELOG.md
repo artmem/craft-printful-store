@@ -10,3 +10,7 @@
 - Webhook is authenticated with a URL token, and product syncs run in a queue job.
 - Product sync pages through the whole catalog, keeps editor content, and disables removed products.
 - Store Orders CP section with status filters and retry.
+- Webhook token uses the `key` query param (`token` is reserved by Craft and returned 404).
+- PayPal orders use `payment_source.paypal.experience_context` instead of the deprecated `application_context`.
+- Capturing an order PayPal hasn't approved returns a "cancelled" message, so storefronts can safely call capture from `onCancel`.
+- Orders keep the checkout email rather than the PayPal payer's email.
