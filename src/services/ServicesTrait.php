@@ -7,6 +7,7 @@ namespace artmem\printfulstore\services;
  *
  * @property Cart $cart
  * @property Checkout $checkout
+ * @property Mockups $mockups
  * @property Orders $orders
  * @property PayPal $payPal
  * @property Printful $printful
@@ -29,6 +30,7 @@ trait ServicesTrait
             'components' => [
                 'cart' => ['class' => Cart::class],
                 'checkout' => ['class' => Checkout::class],
+                'mockups' => ['class' => Mockups::class],
                 'orders' => ['class' => Orders::class],
                 'payPal' => ['class' => PayPal::class],
                 'printful' => ['class' => Printful::class],
@@ -60,6 +62,19 @@ trait ServicesTrait
     {
         $component = $this->get('checkout');
         assert($component instanceof Checkout);
+        return $component;
+    }
+
+    /**
+     * @return Mockups
+     *
+     * @author Artificial Memory
+     * @since 1.0.0
+     */
+    public function getMockups(): Mockups
+    {
+        $component = $this->get('mockups');
+        assert($component instanceof Mockups);
         return $component;
     }
 

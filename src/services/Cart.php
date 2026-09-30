@@ -177,6 +177,9 @@ class Cart extends Component
                 $thumbnail = (string)$entry->getFieldValue($thumbnailHandle);
             }
 
+            // A small resized copy for cart, checkout and order lines.
+            $thumbnail = $thumbnail ? PrintfulStore::getInstance()->getMockups()->url($thumbnail, 160) : null;
+
             $lines[$key] = [
                 'key' => $key,
                 'entryId' => $entry->id,

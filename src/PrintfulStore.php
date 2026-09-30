@@ -3,6 +3,7 @@
 namespace artmem\printfulstore;
 
 use artmem\printfulstore\models\Settings;
+use artmem\printfulstore\services\Mockups;
 use artmem\printfulstore\services\ServicesTrait;
 use artmem\printfulstore\variables\PrintfulStoreVariable;
 use Craft;
@@ -74,6 +75,7 @@ class PrintfulStore extends Plugin
         $this->_registerVariable();
         $this->_registerPermissions();
         $this->_registerCpRoutes();
+        $this->_registerSiteRoutes();
     }
 
     /**
@@ -190,6 +192,24 @@ class PrintfulStore extends Plugin
                 $event->rules['printful-store'] = 'printful-store/orders/index';
                 $event->rules['printful-store/orders'] = 'printful-store/orders/index';
                 $event->rules['printful-store/orders/<orderId:\d+>'] = 'printful-store/orders/view';
+            }
+        );
+    }
+
+    /**
+     * Routes `/mockups/<file>` to the resizer when the file doesn't exist yet
+     * (the web server serves it directly once it does).
+     *
+     * @author Artificial Memory
+     * @since 1.0.0
+     */
+    private function _registerSiteRoutes(): void
+    {
+        Event::on(
+            UrlManager::class,
+            UrlManager::EVENT_REGISTER_SITE_URL_RULES,
+            function(RegisterUrlRulesEvent $event) {
+                $event->rules[Mockups::FOLDER . '/<file:' . Mockups::NAME_PATTERN . '-\\d+\\.(?:webp|jpg)>'] = 'printful-store/mockups/serve';
             }
         );
     }
