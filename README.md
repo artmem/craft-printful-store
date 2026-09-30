@@ -9,11 +9,29 @@ Sell Printful products from Craft with a session cart and PayPal checkout. No Cr
 
 ## Requirements
 
-Craft CMS 5.0+ and PHP 8.2+.
+- Craft CMS 5.0+ and PHP 8.2+
+- A Printful store on the **Manual order / API** platform (see [Printful store type](#printful-store-type))
+- A PayPal REST app (sandbox for testing, live for real payments)
 
-## Installation
+---
 
-The plugin isn’t on the Plugin Store. Add it as a Composer repository — a local path while developing, or its Git repo for deployed sites:
+## Setting it up in Craft
+
+The plugin never creates sections or fields — you build the content model, then point the plugin at it. Do the steps in order.
+
+### 1. Get your Printful and PayPal credentials
+
+**Printful** — [developers.printful.com/tokens](https://developers.printful.com/tokens) → **Add new token**:
+
+- **Access level:** *A single store* → your Manual order / API store. (An account-level token also works, but then you must set `PRINTFUL_STORE_ID`.)
+- **Scopes:** *View and manage orders of the authorized store*, *View store products*, *View and manage store webhooks*. Nothing else is needed.
+- Copy the token when it’s shown — Printful never displays it again.
+
+**PayPal** — [developer.paypal.com](https://developer.paypal.com/dashboard/applications/sandbox) → **Apps & Credentials** → *Sandbox* → use *Default Application* or create an app. Copy its **Client ID** and **Secret**. Under **Testing Tools → Sandbox Accounts** you’ll find a *Personal* account to pay with while testing.
+
+### 2. Install the plugin
+
+The plugin isn’t on the Plugin Store. Add its repository to the site’s `composer.json` — a local path while developing, or the Git repo for deployed sites:
 
 ```json
 "repositories": [
@@ -21,54 +39,132 @@ The plugin isn’t on the Plugin Store. Add it as a Composer repository — a lo
 ]
 ```
 
+With DDEV and a path repository, the plugin folder must also be mounted into the container at the **same path** (e.g. `.ddev/docker-compose.mounts.yaml`), or Composer’s symlink won’t resolve.
+
 ```bash
 composer require artmem/craft-printful-store:@dev
 php craft plugin/install printful-store
 ```
 
-Installing creates one table, `printfulstore_orders`. The plugin never creates sections or fields.
+Installing creates one table, `printfulstore_orders`.
 
-## Setup
+### 3. Add environment variables
 
-### 1. Content model
-
-Create a section for products, with an entry type that has:
-
-| Field | Type | Default handle |
-|---|---|---|
-| Printful product ID | Plain Text | `printfulProductID` |
-| Variants | JSON | `variants` |
-| Thumbnail URL (optional) | Plain Text | `thumbnailUrl` |
-
-Anything else on the entry type (description, images, SEO) is yours — syncing never touches it.
-
-### 2. Environment variables
+In `.env` (and on each server):
 
 ```dotenv
-PRINTFUL_API_KEY=        # Printful private token
-PRINTFUL_STORE_ID=       # only needed if the token covers several stores
-PRINTFUL_WEBHOOK_TOKEN=  # any long random string, e.g. `openssl rand -hex 24`
+PRINTFUL_API_KEY=        # the Printful token
+PRINTFUL_STORE_ID=       # only for account-level tokens
+PRINTFUL_WEBHOOK_TOKEN=  # any long random string: openssl rand -hex 24
 PAYPAL_CLIENT_ID=
 PAYPAL_SECRET=
 ```
 
-### 3. Settings
+Use a different webhook token per environment.
 
-**Settings → Plugins → Printful Store.** Secrets default to the env vars above. Choose the product section and entry type, and check the field handles.
+### 4. Create the fields
 
-Two settings control real money:
+**Settings → Fields → New field**:
 
-- **Use sandbox** — on by default. Turn off (or point at an env var set to `false`) for live payments.
-- **Confirm Printful orders automatically** — off by default. While off, paid orders are created in Printful as *drafts*: nothing is printed or charged until you confirm them in Printful. Turn on once you trust the flow.
+| Name | Field type | Handle |
+|---|---|---|
+| Printful Product ID | Plain Text | `printfulProductID` |
+| Variants | JSON | `variants` |
+| Thumbnail URL *(optional)* | Plain Text | `thumbnailUrl` |
 
-### 4. Sync and webhook
+You can use other handles — you’ll enter them in the plugin settings. In Craft 5 you can also reuse one Plain Text field and override its handle in the entry type’s field layout; the plugin only cares about the handle on the layout.
+
+### 5. Create the entry type
+
+**Settings → Entry Types → New entry type** — e.g. *Product*, handle `product`.
+
+- Add the fields from step 4 to the field layout, plus anything editors will write themselves (description, extra images, SEO). **Sync only writes the title, product ID, variants, and thumbnail** — everything else is left alone.
+- Consider putting the synced fields on their own tab (e.g. *Printful*), since any edits to them are overwritten by the next sync.
+
+### 6. Create the section
+
+**Settings → Sections → New section**:
+
+- **Type:** Channel (or Structure, if you want to order products by hand)
+- **Entry types:** the Product entry type
+- **URI format:** e.g. `store/{slug}`
+- **Template:** e.g. `store/_entry`
+
+### 7. Configure the plugin
+
+**Settings → Plugins → Printful Store**:
+
+- **API token, Store ID, Webhook token, PayPal Client ID and Secret** — leave these as the `$ENV_VAR` references (type `$` to pick one). Plugin settings are saved to project config, which is committed, so never paste the secrets themselves.
+- **Product section / Product entry type** — from steps 5–6.
+- **Field handles** — match step 4.
+- **Use sandbox** — leave **on** until you’re ready to take real payments.
+- **Confirm Printful orders automatically** — leave **off** while testing. Paid orders are then created in Printful as *drafts*: nothing is printed or charged until you confirm them in the Printful dashboard.
+
+### 8. Sync the products
 
 ```bash
-php craft printful-store/sync/all               # sync every product
-php craft printful-store/sync/register-webhook  # once per environment
+php craft printful-store/sync/all
 ```
 
-After that, Printful’s webhook keeps entries up to date. Products deleted or ignored in Printful are **disabled**, not deleted.
+Check the new entries. Each has a title, product ID, and a Variants JSON array (sizes, colours, prices, mockup images). Re-run any time; products removed or ignored in Printful are **disabled**, not deleted.
+
+### 9. Build the store templates and routes
+
+The plugin ships no front-end templates — see [Templates](#templates) for the Twig API and JSON endpoints. A typical site has:
+
+| Template | Page |
+|---|---|
+| `store/index.twig` | Product listing — `craft.printfulStore.products().all()` |
+| `store/_entry.twig` | Product page — option pickers + add to cart |
+| `store/cart.twig` | Cart |
+| `store/checkout.twig` | Address → shipping rates → PayPal buttons |
+| `store/confirmation.twig` | `craft.printfulStore.lastOrder` |
+
+Routes for the pages that aren’t entries go in `config/routes.php`:
+
+```php
+return [
+    'store' => ['template' => 'store/index'],
+    'store/cart' => ['template' => 'store/cart'],
+    'store/checkout' => ['template' => 'store/checkout'],
+    'store/confirmation' => ['template' => 'store/confirmation'],
+];
+```
+
+The layout needs `<meta name="csrf-token" content="{{ craft.app.request.csrfToken }}">` (or equivalent) so the JavaScript can send the CSRF token.
+
+### 10. Test a checkout
+
+With sandbox on and auto-confirm off, place an order on the site and pay with the sandbox *Personal* account. Then check:
+
+- **Store Orders** in the CP shows it as *Sent to Printful*
+- Printful has a **draft** with the right items, print files, address, and shipping
+- The confirmation page shows the order
+
+Delete the test drafts in Printful afterwards.
+
+### 11. Register the webhook (deployed sites only)
+
+The webhook keeps entries in sync when you edit products in Printful. It needs a public HTTPS URL, so do this on each deployed environment:
+
+```bash
+php craft printful-store/sync/register-webhook
+```
+
+Each Printful store has **one** webhook URL — registering replaces whatever it pointed at before. Webhook syncs run as queue jobs, so make sure the queue runs (Craft runs it on web requests by default; on busy sites use a queue runner or cron).
+
+### 12. Give editors access
+
+**Settings → Users → User Groups →** *Printful Store* → **Manage store orders** lets a group see the Store Orders section. Admins have it already.
+
+### 13. Going live
+
+1. Create a **live** PayPal REST app and put its credentials in the production `.env`.
+2. Turn **Use sandbox** off (or set it to an env var that’s `false` in production).
+3. Turn **Confirm Printful orders automatically** on — or keep it off and confirm each draft in Printful by hand.
+4. Place one real order for a cheap item, shipped to yourself, and follow it through PayPal and Printful.
+
+---
 
 ## Console commands
 
@@ -80,7 +176,7 @@ After that, Printful’s webhook keeps entries up to date. Products deleted or i
 
 ## Templates
 
-The plugin ships no front-end templates. Build them with `craft.printfulStore`:
+Build the store with `craft.printfulStore`:
 
 | | |
 |---|---|
@@ -92,7 +188,7 @@ The plugin ships no front-end templates. Build them with `craft.printfulStore`:
 | `craft.printfulStore.currency` | |
 | `craft.printfulStore.lastOrder` | The order just completed in this session (confirmation page) |
 
-Each variant has `id` (sync variant ID — use this in the cart), `variant_id` (catalog ID), `name`, `sku`, `price`, `in_stock`, `preview`, `thumbnail`, and `options` (`{size, color}` parsed from the name). Output variants into `<script>` with `json_encode` and `JSON_HEX_TAG`, since names come from Printful.
+Each variant has `id` (sync variant ID — use this in the cart), `variant_id` (catalog ID), `name`, `sku`, `price`, `in_stock`, `preview`, `thumbnail`, and `options` (`{size, color}` parsed from the name). Don’t rely on the key order of `options` — MySQL’s JSON columns reorder keys. Output variants into `<script>` with `json_encode` and `JSON_HEX_TAG`, since names come from Printful.
 
 ### JSON endpoints
 
@@ -111,13 +207,29 @@ All are `POST` with a CSRF token (`X-CSRF-Token` header), except `cart/get`.
 
 Errors come back as `{success: false, error}` with a message safe to show shoppers.
 
+### PayPal buttons
+
+Call `capture-paypal-order` from **both** `onApprove` and `onCancel`. The PayPal JS SDK sometimes reports an approved payment as cancelled; the endpoint only captures if PayPal confirms the buyer approved, and otherwise returns “Payment was cancelled. You have not been charged.”
+
+```js
+paypal.Buttons({
+    createOrder: () => post('checkout/create-paypal-order', { shippingRateId }).then((d) => d.orderId),
+    onApprove: (data) => capture(data.orderID),
+    onCancel: (data) => capture(data.orderID),
+}).render('#paypal-button-container');
+```
+
 ## How checkout protects the total
 
 - Prices come from the product entries, never the browser.
 - Shipping rates are quoted and stored server-side; the browser only sends the chosen rate’s ID. Changing the cart after quoting means quoting again.
 - The order is priced and saved when the PayPal order is created. On capture, the captured amount must match — otherwise the order is marked **Needs review** and not sent to Printful.
 - Printful orders use `sync_variant_id`, so they print with your store’s designs.
-- The webhook URL carries the secret token (Printful’s v1 webhooks aren’t signed), and product data is always re-fetched from the API rather than trusted from the payload.
+- The webhook URL carries the secret as `?key=` (Printful’s v1 webhooks aren’t signed), and product data is always re-fetched from the API rather than trusted from the payload.
+
+## Printful store type
+
+Printful’s API only reads products from a **Manual order / API** store — not one connected to Etsy, Shopify, WooCommerce, etc. If sync fails with *“This API endpoint applies only to Printful stores based on the Manual Order / API platform”*, the token is scoped to the wrong kind of store. In the Printful dashboard, **Stores** shows each store’s platform.
 
 ## Order statuses
 
@@ -128,5 +240,3 @@ Errors come back as `{success: false, error}` with a message safe to show shoppe
 | Sent to Printful | Printful accepted it (as a draft unless auto-confirm is on) |
 | Printful failed | Paid, but Printful rejected it — fix the cause and **Retry** from the order page |
 | Needs review | Captured amount didn’t match the order. Not sent to Printful; check PayPal |
-
-Users need the **Manage store orders** permission to see the Store Orders section.
