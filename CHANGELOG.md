@@ -17,4 +17,5 @@
 - Optional product type field: sync stores the Printful catalog product type (`T-SHIRT`, `STICKER`, `MUG`, `POSTER`, `DRINKWARE`…), cached per catalog product for a day.
 - Variants are sorted by colour, then size (XS→5XL, or smallest dimensions first), and carry the catalog `color_code` for swatches.
 - Shipping rate names drop Printful's “(Estimated delivery: …)” suffix; use `minDeliveryDays`/`maxDeliveryDays`.
+- Cart lines for products with no options have an empty `variantName` instead of repeating the product name.
 - Checkout errors include a `field` key (e.g. `state_code`) so storefronts can show them beside the field.

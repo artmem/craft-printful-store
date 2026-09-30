@@ -301,7 +301,8 @@ class Cart extends Component
     {
         $parts = array_map('trim', explode('/', (string)($variant['name'] ?? '')));
 
-        return count($parts) > 1 ? implode(' / ', array_slice($parts, 1)) : $parts[0];
+        // "Mug" has no options: return '' rather than repeating the product name.
+        return count($parts) > 1 ? implode(' / ', array_slice($parts, 1)) : '';
     }
 
     /**
