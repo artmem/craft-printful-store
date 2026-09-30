@@ -1,0 +1,78 @@
+{# @var orders \artmem\printfulstore\models\Order[] #}
+{% extends '_layouts/cp.twig' %}
+
+{% set title = 'Store Orders'|t('printful-store') %}
+{% set hasMore = orders|length > pageSize %}
+{% set orders = orders|slice(0, pageSize) %}
+
+{% block toolbar %}
+    <div class="btngroup" role="group" aria-label="{{ 'Filter by status'|t('printful-store') }}">
+        <a class="btn{{ not status ? ' active' }}" href="{{ cpUrl('printful-store/orders') }}"{% if not status %} aria-current="page"{% endif %}>
+            {{ 'All paid'|t('printful-store') }}
+        </a>
+        {% for option in statuses %}
+            <a class="btn{{ status == option ? ' active' }}" href="{{ cpUrl('printful-store/orders', {status: option.value}) }}"{% if status == option %} aria-current="page"{% endif %}>
+                {{ option.label() }}
+            </a>
+        {% endfor %}
+    </div>
+{% endblock %}
+
+{% block contentNotice %}
+    {% if attentionCount and not status %}
+        <p class="warning with-icon" role="status">
+            {{ '{count, plural, =1{One order needs} other{# orders need}} attention.'|t('printful-store', {count: attentionCount}) }}
+            <a href="{{ cpUrl('printful-store/orders', {status: 'failed'}) }}">{{ 'View failed orders'|t('printful-store') }}</a>
+        </p>
+    {% endif %}
+{% endblock %}
+
+{% block content %}
+    {% if orders is empty %}
+        <p class="zilch">{{ 'No orders yet.'|t('printful-store') }}</p>
+    {% else %}
+        <div class="tablepane">
+            <table class="data fullwidth">
+                <thead>
+                    <tr>
+                        <th scope="col">{{ 'Order'|t('printful-store') }}</th>
+                        <th scope="col">{{ 'Status'|t('printful-store') }}</th>
+                        <th scope="col">{{ 'Customer'|t('printful-store') }}</th>
+                        <th scope="col">{{ 'Items'|t('printful-store') }}</th>
+                        <th scope="col">{{ 'Total'|t('printful-store') }}</th>
+                        <th scope="col">{{ 'Date'|t('printful-store') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for order in orders %}
+                        <tr>
+                            <th scope="row"><a href="{{ order.cpEditUrl }}">{{ order.reference }}</a></th>
+                            <td>
+                                <span class="status {{ order.status.color() }}" aria-hidden="true"></span>
+                                {{ order.status.label() }}
+                            </td>
+                            <td>
+                                {{ order.customerName ?? '—' }}
+                                {% if order.customerEmail %}<br><span class="light">{{ order.customerEmail }}</span>{% endif %}
+                            </td>
+                            <td>{{ order.itemCount }}</td>
+                            <td>{{ order.total|currency(order.currency) }}</td>
+                            <td>{{ order.dateCreated|datetime('short') }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if page > 1 or hasMore %}
+            <nav class="flex" aria-label="{{ 'Pagination'|t('printful-store') }}">
+                {% if page > 1 %}
+                    <a class="btn" href="{{ cpUrl('printful-store/orders', {status: status.value ?? null, page: page - 1}|filter) }}">{{ 'Newer'|t('printful-store') }}</a>
+                {% endif %}
+                {% if hasMore %}
+                    <a class="btn" href="{{ cpUrl('printful-store/orders', {status: status.value ?? null, page: page + 1}|filter) }}">{{ 'Older'|t('printful-store') }}</a>
+                {% endif %}
+            </nav>
+        {% endif %}
+    {% endif %}
+{% endblock %}

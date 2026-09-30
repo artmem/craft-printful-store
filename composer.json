@@ -1,0 +1,45 @@
+{
+  "name": "artmem/craft-printful-store",
+  "description": "Sell Printful products from Craft with a session cart and PayPal checkout.",
+  "type": "craft-plugin",
+  "license": "proprietary",
+  "support": {
+    "email": "nat@artificialmemory.com"
+  },
+  "require": {
+    "php": ">=8.2",
+    "craftcms/cms": "^5.0.0"
+  },
+  "require-dev": {
+    "craftcms/ecs": "dev-main",
+    "craftcms/phpstan": "dev-main",
+    "phpstan/phpstan": "^2.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "artmem\\printfulstore\\": "src/"
+    }
+  },
+  "extra": {
+    "handle": "printful-store",
+    "name": "Printful Store",
+    "developer": "Artificial Memory",
+    "documentationUrl": "",
+    "class": "artmem\\printfulstore\\PrintfulStore"
+  },
+  "scripts": {
+    "check-cs": "ecs check --ansi",
+    "fix-cs": "ecs check --ansi --fix",
+    "phpstan": "phpstan --memory-limit=1G"
+  },
+  "config": {
+    "sort-packages": true,
+    "platform": {
+      "php": "8.2"
+    },
+    "allow-plugins": {
+      "yiisoft/yii2-composer": true,
+      "craftcms/plugin-installer": true
+    }
+  }
+}

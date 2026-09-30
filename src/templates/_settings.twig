@@ -1,0 +1,174 @@
+{# @var plugin \artmem\printfulstore\PrintfulStore #}
+{# @var settings \artmem\printfulstore\models\Settings #}
+
+{% import '_includes/forms.twig' as forms %}
+{% set readOnly = not craft.app.config.general.allowAdminChanges %}
+
+<h2>{{ 'Printful'|t('printful-store') }}</h2>
+
+{{ forms.autosuggestField({
+    label: 'API token'|t('printful-store'),
+    instructions: 'A Printful private token. Use an environment variable — this setting is saved to project config.'|t('printful-store'),
+    id: 'printfulApiKey',
+    name: 'printfulApiKey',
+    value: settings.printfulApiKey,
+    suggestEnvVars: true,
+    required: true,
+    disabled: readOnly,
+    errors: settings.getErrors('printfulApiKey'),
+}) }}
+
+{{ forms.autosuggestField({
+    label: 'Store ID'|t('printful-store'),
+    instructions: 'Required when the token has access to more than one Printful store.'|t('printful-store'),
+    id: 'printfulStoreId',
+    name: 'printfulStoreId',
+    value: settings.printfulStoreId,
+    suggestEnvVars: true,
+    disabled: readOnly,
+}) }}
+
+{{ forms.autosuggestField({
+    label: 'Webhook token'|t('printful-store'),
+    instructions: 'Any long random string. It’s added to the webhook URL so product updates from anyone else are rejected. Run `craft printful-store/sync/register-webhook` after setting it.'|t('printful-store'),
+    id: 'webhookToken',
+    name: 'webhookToken',
+    value: settings.webhookToken,
+    suggestEnvVars: true,
+    disabled: readOnly,
+}) }}
+
+{{ forms.booleanMenuField({
+    label: 'Confirm Printful orders automatically'|t('printful-store'),
+    instructions: 'When off, paid orders are created in Printful as drafts, and nothing is printed or charged until you confirm them in the Printful dashboard.'|t('printful-store'),
+    id: 'confirmOrders',
+    name: 'confirmOrders',
+    value: settings.confirmOrders,
+    includeEnvVars: true,
+    disabled: readOnly,
+}) }}
+
+<hr>
+<h2>{{ 'PayPal'|t('printful-store') }}</h2>
+
+{{ forms.autosuggestField({
+    label: 'Client ID'|t('printful-store'),
+    id: 'payPalClientId',
+    name: 'payPalClientId',
+    value: settings.payPalClientId,
+    suggestEnvVars: true,
+    required: true,
+    disabled: readOnly,
+    errors: settings.getErrors('payPalClientId'),
+}) }}
+
+{{ forms.autosuggestField({
+    label: 'Secret'|t('printful-store'),
+    id: 'payPalSecret',
+    name: 'payPalSecret',
+    value: settings.payPalSecret,
+    suggestEnvVars: true,
+    required: true,
+    disabled: readOnly,
+    errors: settings.getErrors('payPalSecret'),
+}) }}
+
+{{ forms.booleanMenuField({
+    label: 'Use sandbox'|t('printful-store'),
+    instructions: 'Turn off (or point at an environment variable set to `false`) to take real payments.'|t('printful-store'),
+    id: 'payPalSandbox',
+    name: 'payPalSandbox',
+    value: settings.payPalSandbox,
+    includeEnvVars: true,
+    disabled: readOnly,
+}) }}
+
+{{ forms.textField({
+    label: 'Currency'|t('printful-store'),
+    id: 'currency',
+    name: 'currency',
+    value: settings.currency,
+    size: 5,
+    maxlength: 3,
+    required: true,
+    disabled: readOnly,
+    errors: settings.getErrors('currency'),
+}) }}
+
+<hr>
+<h2>{{ 'Products'|t('printful-store') }}</h2>
+
+{% set selectedSection = settings.productSectionUid ?? (sectionOptions|first).value ?? null %}
+
+{{ forms.selectField({
+    label: 'Product section'|t('printful-store'),
+    instructions: 'Printful products sync into entries in this section.'|t('printful-store'),
+    id: 'productSectionUid',
+    name: 'productSectionUid',
+    value: selectedSection,
+    options: sectionOptions,
+    disabled: readOnly,
+}) }}
+
+{% for sectionUid, options in entryTypeOptions %}
+    <div id="entry-types-{{ sectionUid }}" data-entry-types="{{ sectionUid }}"{% if sectionUid != selectedSection %} class="hidden"{% endif %}>
+        {{ forms.selectField({
+            label: 'Product entry type'|t('printful-store'),
+            instructions: 'Used when a new product entry is created.'|t('printful-store'),
+            id: 'productEntryTypeUid-' ~ sectionUid,
+            name: sectionUid == selectedSection ? 'productEntryTypeUid' : null,
+            value: settings.productEntryTypeUid,
+            options: options,
+            disabled: readOnly,
+        }) }}
+    </div>
+{% endfor %}
+
+{{ forms.textField({
+    label: 'Printful product ID field handle'|t('printful-store'),
+    instructions: 'A plain text field. Used to match synced products to entries.'|t('printful-store'),
+    id: 'productIdFieldHandle',
+    name: 'productIdFieldHandle',
+    value: settings.productIdFieldHandle,
+    required: true,
+    disabled: readOnly,
+    errors: settings.getErrors('productIdFieldHandle'),
+}) }}
+
+{{ forms.textField({
+    label: 'Variants field handle'|t('printful-store'),
+    instructions: 'A JSON field. Holds variant prices, options, and images.'|t('printful-store'),
+    id: 'variantsFieldHandle',
+    name: 'variantsFieldHandle',
+    value: settings.variantsFieldHandle,
+    required: true,
+    disabled: readOnly,
+    errors: settings.getErrors('variantsFieldHandle'),
+}) }}
+
+{{ forms.textField({
+    label: 'Thumbnail URL field handle'|t('printful-store'),
+    instructions: 'Optional plain text field for the product thumbnail. Leave blank to skip.'|t('printful-store'),
+    id: 'thumbnailFieldHandle',
+    name: 'thumbnailFieldHandle',
+    value: settings.thumbnailFieldHandle,
+    disabled: readOnly,
+    errors: settings.getErrors('thumbnailFieldHandle'),
+}) }}
+
+{% js %}
+(() => {
+    const sectionSelect = document.getElementById('{{ 'productSectionUid'|namespaceInputId }}');
+    if (!sectionSelect) return;
+    sectionSelect.addEventListener('change', () => {
+        document.querySelectorAll('[data-entry-types]').forEach((wrapper) => {
+            const active = wrapper.dataset.entryTypes === sectionSelect.value;
+            wrapper.classList.toggle('hidden', !active);
+            const select = wrapper.querySelector('select');
+            if (select) {
+                select.name = active ? '{{ 'productEntryTypeUid'|namespaceInputName }}' : '';
+            }
+        });
+    });
+})();
+{% endjs %}

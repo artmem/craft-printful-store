@@ -1,0 +1,130 @@
+{# @var order \artmem\printfulstore\models\Order #}
+{% extends '_layouts/cp.twig' %}
+
+{% set title = 'Order {reference}'|t('printful-store', {reference: order.reference}) %}
+{% set crumbs = [
+    {label: 'Store Orders'|t('printful-store'), url: cpUrl('printful-store/orders')},
+] %}
+
+{% block actionButton %}
+    {% if order.status.canSubmit() %}
+        <form method="post" accept-charset="UTF-8">
+            {{ csrfInput() }}
+            {{ actionInput('printful-store/orders/submit') }}
+            {{ hiddenInput('orderId', order.id) }}
+            {{ redirectInput(order.cpEditUrl) }}
+            <button type="submit" class="btn submit">
+                {{ order.status.value == 'failed' ? 'Retry sending to Printful'|t('printful-store') : 'Send to Printful'|t('printful-store') }}
+            </button>
+        </form>
+    {% endif %}
+{% endblock %}
+
+{% block details %}
+    <div class="meta read-only">
+        <div class="data">
+            <h5 class="heading">{{ 'Status'|t('printful-store') }}</h5>
+            <div class="value">
+                <span class="status {{ order.status.color() }}" aria-hidden="true"></span>
+                {{ order.status.label() }}
+            </div>
+        </div>
+        <div class="data">
+            <h5 class="heading">{{ 'Created'|t('printful-store') }}</h5>
+            <div class="value">{{ order.dateCreated|datetime('short') }}</div>
+        </div>
+        {% if order.datePaid %}
+            <div class="data">
+                <h5 class="heading">{{ 'Paid'|t('printful-store') }}</h5>
+                <div class="value">{{ order.datePaid|datetime('short') }}</div>
+            </div>
+        {% endif %}
+        {% if order.dateSubmitted %}
+            <div class="data">
+                <h5 class="heading">{{ 'Sent to Printful'|t('printful-store') }}</h5>
+                <div class="value">{{ order.dateSubmitted|datetime('short') }}</div>
+            </div>
+        {% endif %}
+        <div class="data">
+            <h5 class="heading">{{ 'PayPal order'|t('printful-store') }}</h5>
+            <div class="value"><code>{{ order.paypalOrderId }}</code></div>
+        </div>
+        {% if order.paypalCaptureId %}
+            <div class="data">
+                <h5 class="heading">{{ 'PayPal capture'|t('printful-store') }}</h5>
+                <div class="value"><code>{{ order.paypalCaptureId }}</code></div>
+            </div>
+        {% endif %}
+        <div class="data">
+            <h5 class="heading">{{ 'Printful order'|t('printful-store') }}</h5>
+            <div class="value">
+                {% if order.printfulOrderId %}<code>{{ order.printfulOrderId }}</code>{% else %}—{% endif %}
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block content %}
+    {% if order.printfulError %}
+        <div class="readable">
+            <p class="error with-icon" role="alert">{{ order.printfulError }}</p>
+        </div>
+    {% endif %}
+
+    <h2>{{ 'Items'|t('printful-store') }}</h2>
+    <table class="data fullwidth">
+        <thead>
+            <tr>
+                <th scope="col">{{ 'Product'|t('printful-store') }}</th>
+                <th scope="col">{{ 'SKU'|t('printful-store') }}</th>
+                <th scope="col">{{ 'Qty'|t('printful-store') }}</th>
+                <th scope="col">{{ 'Price'|t('printful-store') }}</th>
+                <th scope="col">{{ 'Total'|t('printful-store') }}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for line in order.lineItems %}
+                <tr>
+                    <th scope="row">
+                        {{ line.title }}
+                        {% if line.variantName %}<br><span class="light">{{ line.variantName }}</span>{% endif %}
+                    </th>
+                    <td><code>{{ line.sku }}</code></td>
+                    <td>{{ line.quantity }}</td>
+                    <td>{{ line.price|currency(order.currency) }}</td>
+                    <td>{{ line.lineTotal|currency(order.currency) }}</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+        <tfoot>
+            <tr>
+                <th scope="row" colspan="4">{{ 'Subtotal'|t('printful-store') }}</th>
+                <td>{{ order.subtotal|currency(order.currency) }}</td>
+            </tr>
+            <tr>
+                <th scope="row" colspan="4">{{ 'Shipping'|t('printful-store') }} ({{ order.shippingName ?? order.shippingMethod }})</th>
+                <td>{{ order.shipping|currency(order.currency) }}</td>
+            </tr>
+            <tr>
+                <th scope="row" colspan="4">{{ 'Total'|t('printful-store') }}</th>
+                <td><strong>{{ order.total|currency(order.currency) }}</strong></td>
+            </tr>
+        </tfoot>
+    </table>
+
+    <hr>
+
+    <h2>{{ 'Ship to'|t('printful-store') }}</h2>
+    {% set r = order.recipient %}
+    <address>
+        {{ r.name ?? '' }}<br>
+        {{ r.address1 ?? '' }}<br>
+        {% if r.address2 ?? false %}{{ r.address2 }}<br>{% endif %}
+        {{ r.city ?? '' }}{% if r.state_code ?? false %}, {{ r.state_code }}{% endif %} {{ r.zip ?? '' }}<br>
+        {{ r.country_code ?? '' }}
+    </address>
+    <p>
+        {% if order.customerEmail %}<a href="mailto:{{ order.customerEmail }}">{{ order.customerEmail }}</a>{% endif %}
+        {% if r.phone ?? false %}<br>{{ r.phone }}{% endif %}
+    </p>
+{% endblock %}
