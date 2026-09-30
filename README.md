@@ -71,6 +71,7 @@ Use a different webhook token per environment.
 | Printful Product ID | Plain Text | `printfulProductID` |
 | Variants | JSON | `variants` |
 | Thumbnail URL *(optional)* | Plain Text | `thumbnailUrl` |
+| Product type *(optional)* | Plain Text | e.g. `productType` — Printful catalog type such as `T-SHIRT`, `STICKER`, `MUG`, `POSTER`, `DRINKWARE` |
 
 You can use other handles — you’ll enter them in the plugin settings. In Craft 5 you can also reuse one Plain Text field and override its handle in the entry type’s field layout; the plugin only cares about the handle on the layout.
 
@@ -78,7 +79,7 @@ You can use other handles — you’ll enter them in the plugin settings. In Cra
 
 **Settings → Entry Types → New entry type** — e.g. *Product*, handle `product`.
 
-- Add the fields from step 4 to the field layout, plus anything editors will write themselves (description, extra images, SEO). **Sync only writes the title, product ID, variants, and thumbnail** — everything else is left alone.
+- Add the fields from step 4 to the field layout, plus anything editors will write themselves (description, extra images, SEO). **Sync only writes the title, product ID, variants, thumbnail and (if set) product type** — everything else is left alone.
 - Consider putting the synced fields on their own tab (e.g. *Printful*), since any edits to them are overwritten by the next sync.
 
 ### 6. Create the section

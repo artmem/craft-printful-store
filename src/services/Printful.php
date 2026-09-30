@@ -30,6 +30,11 @@ class Printful extends Component
     private const PAGE_SIZE = 100;
 
     /**
+     * @var int Seconds to cache catalog product lookups
+     */
+    private const CATALOG_CACHE_DURATION = 86400;
+
+    /**
      * Webhook event types the plugin handles.
      */
     public const WEBHOOK_TYPES = ['product_synced', 'product_updated', 'product_deleted'];
@@ -96,6 +101,46 @@ class Printful extends Component
         }
 
         return $data['result'] ?? null;
+    }
+
+    /**
+     * Returns a catalog product (the blank the design is printed on), cached for a day.
+     * Catalog data rarely changes, and one product type is shared by many sync products.
+     *
+     * @param int $id Printful catalog product ID
+     * @return array<string, mixed>|null
+     * @throws ApiException
+     *
+     * @author Artificial Memory
+     * @since 1.0.0
+     */
+    public function getCatalogProduct(int $id): ?array
+    {
+        $cacheKey = "printful-store:catalog-product:{$id}";
+        $cached = Craft::$app->getCache()->get($cacheKey);
+
+        if (is_array($cached)) {
+            return $cached;
+        }
+
+        try {
+            $data = $this->_request('GET', "products/{$id}");
+        } catch (ApiException $e) {
+            if ($e->statusCode === 404) {
+                return null;
+            }
+            throw $e;
+        }
+
+        $product = $data['result']['product'] ?? null;
+
+        if (!is_array($product)) {
+            return null;
+        }
+
+        Craft::$app->getCache()->set($cacheKey, $product, self::CATALOG_CACHE_DURATION);
+
+        return $product;
     }
 
     /**

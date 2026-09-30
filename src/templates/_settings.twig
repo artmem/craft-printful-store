@@ -156,6 +156,16 @@
     errors: settings.getErrors('thumbnailFieldHandle'),
 }) }}
 
+{{ forms.textField({
+    label: 'Product type field handle'|t('printful-store'),
+    instructions: 'Optional plain text field for the Printful catalog product type, e.g. `T-SHIRT`, `STICKER`, `MUG`. Useful for filtering the shop by type. Leave blank to skip.'|t('printful-store'),
+    id: 'productTypeFieldHandle',
+    name: 'productTypeFieldHandle',
+    value: settings.productTypeFieldHandle,
+    disabled: readOnly,
+    errors: settings.getErrors('productTypeFieldHandle'),
+}) }}
+
 {% js %}
 (() => {
     const sectionSelect = document.getElementById('{{ 'productSectionUid'|namespaceInputId }}');

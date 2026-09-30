@@ -204,6 +204,10 @@ class Products extends Component
             $entry->setFieldValue($settings->thumbnailFieldHandle, (string)($product['thumbnail_url'] ?? ''));
         }
 
+        if ($settings->productTypeFieldHandle !== '' && $entry->getFieldLayout()?->getFieldByHandle($settings->productTypeFieldHandle)) {
+            $entry->setFieldValue($settings->productTypeFieldHandle, $this->_productType($data['sync_variants'] ?? []) ?? '');
+        }
+
         if (!empty($product['is_ignored'])) {
             $entry->enabled = false;
         }
@@ -362,6 +366,30 @@ class Products extends Component
         }
 
         return $variants;
+    }
+
+    /**
+     * Returns the catalog product type (e.g. `T-SHIRT`) of the first sync variant.
+     * All variants of a sync product share one catalog product.
+     *
+     * @param array<int, array<string, mixed>> $syncVariants
+     * @return string|null
+     * @throws ApiException
+     *
+     * @author Artificial Memory
+     * @since 1.0.0
+     */
+    private function _productType(array $syncVariants): ?string
+    {
+        $catalogProductId = (int)($syncVariants[0]['product']['product_id'] ?? 0);
+
+        if ($catalogProductId === 0) {
+            return null;
+        }
+
+        $catalogProduct = PrintfulStore::getInstance()->getPrintful()->getCatalogProduct($catalogProductId);
+
+        return isset($catalogProduct['type']) ? (string)$catalogProduct['type'] : null;
     }
 
     /**

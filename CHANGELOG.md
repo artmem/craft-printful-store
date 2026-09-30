@@ -14,3 +14,4 @@
 - PayPal orders use `payment_source.paypal.experience_context` instead of the deprecated `application_context`.
 - Capturing an order PayPal hasn't approved returns a "cancelled" message, so storefronts can safely call capture from `onCancel`.
 - Orders keep the checkout email rather than the PayPal payer's email.
+- Optional product type field: sync stores the Printful catalog product type (`T-SHIRT`, `STICKER`, `MUG`, `POSTER`, `DRINKWARE`…), cached per catalog product for a day.

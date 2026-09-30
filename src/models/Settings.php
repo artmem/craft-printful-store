@@ -86,6 +86,12 @@ class Settings extends Model
      */
     public string $thumbnailFieldHandle = 'thumbnailUrl';
 
+    /**
+     * @var string Handle of the plain text field holding the Printful catalog product type,
+     * e.g. `T-SHIRT`, `STICKER`, `MUG` (optional)
+     */
+    public string $productTypeFieldHandle = '';
+
     // Public Methods
     // =========================================================================
 
@@ -185,7 +191,7 @@ class Settings extends Model
         $rules = parent::defineRules();
         $rules[] = [['printfulApiKey', 'payPalClientId', 'payPalSecret', 'currency', 'productIdFieldHandle', 'variantsFieldHandle'], 'required'];
         $rules[] = [['currency'], 'match', 'pattern' => '/^[A-Z]{3}$/', 'message' => Craft::t('printful-store', 'Use a three-letter currency code, e.g. USD.')];
-        $rules[] = [['productIdFieldHandle', 'variantsFieldHandle', 'thumbnailFieldHandle'], 'match', 'pattern' => '/^[a-zA-Z][a-zA-Z0-9_]*$/'];
+        $rules[] = [['productIdFieldHandle', 'variantsFieldHandle', 'thumbnailFieldHandle', 'productTypeFieldHandle'], 'match', 'pattern' => '/^[a-zA-Z][a-zA-Z0-9_]*$/'];
         return $rules;
     }
 
